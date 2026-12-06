@@ -23,7 +23,7 @@ struct Parameter: Equatable, Identifiable {
     }
 }
 
-struct ParameterBounds {
+struct ParameterBounds: Equatable {
     let min: String
     let max: String
 }
@@ -273,10 +273,10 @@ final class WiFiLinkerWebSocketClient: NSObject, WebSocketClientProtocol, WiFiLi
             
             let message = command + "\n"
             
-            webSocketTask?.send(.string(message)) { error in
+            webSocketTask?.send(.string(message)) { [weak self] error in
                 if let error = error {
-                    self.requestQueue.sync {
-                        pendingRequests.removeValue(forKey: requestId)
+                    self?.requestQueue.sync {
+                        self?.pendingRequests.removeValue(forKey: requestId)
                     }
                     continuation.resume(throwing: error)
                 }

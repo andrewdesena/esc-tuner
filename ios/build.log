@@ -1,0 +1,5 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project ESCTuner.xcodeproj -scheme ESCTuner -destination "generic/platform=iOS Simulator" -configuration Debug build
+
+2026-12-06 13:52:26.659 xcodebuild[2693:41496669] Writing error result bundle to /var/folders/2q/b9xvlld17bx_r4phfvsnfnrh0000gn/T/ResultBundle_2026-06-12_13-52-0026.xcresult
+xcodebuild: error: 'ESCTuner.xcodeproj' does not exist.

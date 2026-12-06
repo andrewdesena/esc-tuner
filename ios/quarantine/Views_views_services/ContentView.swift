@@ -145,7 +145,7 @@ struct FirmwareUpdateSection: View {
             
             switch viewModel.updateState {
             case .idle:
-                Text("Tap "Check for Firmware Updates" to see if a new version is available.")
+                Text("Tap \"Check for Firmware Updates\" to see if a new version is available.")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     

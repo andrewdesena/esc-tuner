@@ -1,0 +1,26 @@
+name: ESCTuner
+options:
+  bundleIdPrefix: com.esctuner
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "27.2"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 3J877YXJ66
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.9"
+targets:
+  ESCTuner:
+    type: application
+    platform: iOS
+    sources:
+      - path: ESCTuner
+        excludes:
+          - "Tests/**"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.esctuner.app
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
