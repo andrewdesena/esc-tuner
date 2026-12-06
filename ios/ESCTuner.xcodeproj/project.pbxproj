@@ -7,16 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		23A08AC25593B43CA72751E7 /* WiFiLinkerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EC1684FA314706724B7AE03 /* WiFiLinkerClient.swift */; };
+		753A8E637FEF57E861FBBE63 /* ESCParameter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4FF4C12F92BB2A17C160A9A /* ESCParameter.swift */; };
+		94392C0A0A53FDF641C25D38 /* ESCLinkerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 686C77847D6015726E199700 /* ESCLinkerClient.swift */; };
 		BDF805C40E9E46A033BADF25 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7130B01B9CEC84F0BFA39911 /* RootView.swift */; };
 		F5550665ECAF75651CDE1A2C /* ESCTunerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 844C12E10392CA81DE611DE2 /* ESCTunerApp.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		3EC1684FA314706724B7AE03 /* WiFiLinkerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiLinkerClient.swift; sourceTree = "<group>"; };
+		686C77847D6015726E199700 /* ESCLinkerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESCLinkerClient.swift; sourceTree = "<group>"; };
 		7130B01B9CEC84F0BFA39911 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		844C12E10392CA81DE611DE2 /* ESCTunerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESCTunerApp.swift; sourceTree = "<group>"; };
 		A7E9C095C1B98028A3E1F9A3 /* ESCTuner.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ESCTuner.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D4FF4C12F92BB2A17C160A9A /* ESCParameter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESCParameter.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -32,6 +34,7 @@
 			isa = PBXGroup;
 			children = (
 				7130B01B9CEC84F0BFA39911 /* RootView.swift */,
+				7AC787495431CE0E80301E6E /* Models */,
 				61AAE8EA7CCDC3305A03B4F6 /* Network */,
 			);
 			path = Sources;
@@ -40,9 +43,17 @@
 		61AAE8EA7CCDC3305A03B4F6 /* Network */ = {
 			isa = PBXGroup;
 			children = (
-				3EC1684FA314706724B7AE03 /* WiFiLinkerClient.swift */,
+				686C77847D6015726E199700 /* ESCLinkerClient.swift */,
 			);
 			path = Network;
+			sourceTree = "<group>";
+		};
+		7AC787495431CE0E80301E6E /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				D4FF4C12F92BB2A17C160A9A /* ESCParameter.swift */,
+			);
+			path = Models;
 			sourceTree = "<group>";
 		};
 		9B03DBE08C217E1987E58B8E = {
@@ -121,9 +132,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				94392C0A0A53FDF641C25D38 /* ESCLinkerClient.swift in Sources */,
+				753A8E637FEF57E861FBBE63 /* ESCParameter.swift in Sources */,
 				F5550665ECAF75651CDE1A2C /* ESCTunerApp.swift in Sources */,
 				BDF805C40E9E46A033BADF25 /* RootView.swift in Sources */,
-				23A08AC25593B43CA72751E7 /* WiFiLinkerClient.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -6,49 +6,74 @@ import Combine
 @MainActor
 final class AppState: ObservableObject {
     @Published var connectionState: ConnectionState = .disconnected
-    @Published var parameters: [Parameter] = []
-    @Published var firmwareInfo: FirmwareInfo?
-    @Published var statusMessage: String = "Tap Connect to link to the ESC."
+    @Published var parameters: [ESCParameter] = []
+    @Published var values: [String: String] = [:]
+    @Published var telemetry: TelemetrySample?
+    @Published var firmwareInfo: String?
+    @Published var statusMessage = "Connect the WiFi Linker, then tap Connect."
     @Published var isBusy = false
+    @Published var unsavedChanges: Set<String> = []
 
-    private let client: WiFiLinkerClientProtocol
+    let client: ESCLinkerClientProtocol
     private var cancellables = Set<AnyCancellable>()
+    private var telemetryTask: Task<Void, Never>?
 
-    init(client: WiFiLinkerClientProtocol = MockWiFiLinkerClient()) {
-        self.client = client
-        client.connectionState
+    init(client: ESCLinkerClientProtocol? = nil) {
+        // Use the mock unless a real endpoint is explicitly provided.
+        #if targetEnvironment(simulator)
+        self.client = client ?? MockESCLinkerClient()
+        #else
+        self.client = client ?? WiFiLinkerClient()
+        #endif
+
+        client?.connectionState
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
-                self?.connectionState = state
+                guard let self else { return }
+                self.connectionState = state
                 switch state {
-                case .connected:
-                    self?.statusMessage = "Connected. Loading parameters…"
+                case .connected: break
                 case .disconnected:
-                    self?.statusMessage = "Disconnected."
-                    self?.parameters = []
+                    self.values = [:]
+                    self.telemetry = nil
+                    self.unsavedChanges = []
+                    self.statusMessage = "Disconnected."
                 case .connecting:
-                    self?.statusMessage = "Connecting…"
+                    self.statusMessage = "Connecting to the Linker…"
                 case .error(let message):
-                    self?.statusMessage = "Error: \(message)"
+                    self.statusMessage = "Error: \(message)"
                 }
+            }
+            .store(in: &cancellables)
+
+        client?.telemetry
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] sample in
+                self?.telemetry = sample
             }
             .store(in: &cancellables)
     }
 
+    // MARK: Actions
+
     func connect() {
         guard !isBusy else { return }
         isBusy = true
+        statusMessage = "Connecting…"
         Task {
             do {
                 try await client.connect()
-                let info = try await client.getFirmwareInfo()
-                firmwareInfo = info
-                parameters = try await client.getAllParameters()
-                statusMessage = "Connected — \(info.version)"
+                let raw = try await client.showParameters()
+                self.values = raw
+                self.parameters = ESCParameterCatalog.visibleParameters(
+                    brushed: raw["brushed"] == "1"
+                )
+                self.firmwareInfo = "ESCape32 · \(raw.count) parameters"
+                self.statusMessage = "Connected. Live values stream in as you tune."
             } catch {
-                statusMessage = "Connection failed: \(error.localizedDescription)"
+                self.statusMessage = "Connection failed: \(error.localizedDescription)"
             }
-            isBusy = false
+            self.isBusy = false
         }
     }
 
@@ -61,18 +86,68 @@ final class AppState: ObservableObject {
         }
     }
 
-    func update(_ parameter: Parameter, to value: String) {
+    /// Apply a value to the ESC's working memory (no flash write yet).
+    func apply(_ name: String, value: String) {
+        guard !isBusy else { return }
+        guard let param = ESCParameterCatalog.parameter(named: name) else { return }
+        if let problem = param.validate(value) {
+            statusMessage = "✗ \(param.label): \(problem)"
+            return
+        }
+        isBusy = true
         Task {
             do {
-                try await client.setParameter(named: parameter.name, value: value)
-                try await client.saveConfiguration()
-                if let index = parameters.firstIndex(where: { $0.id == parameter.id }) {
-                    parameters[index].value = value
-                }
-                statusMessage = "Saved \(parameter.name) = \(value)"
+                let echoed = try await client.setParameter(named: name, value: value)
+                self.values[name] = echoed
+                self.unsavedChanges.insert(name)
+                self.statusMessage = "✓ \(param.label) applied (not saved yet)"
             } catch {
-                statusMessage = "Failed to set \(parameter.name): \(error.localizedDescription)"
+                self.statusMessage = "✗ \(param.label): \(error.localizedDescription)"
             }
+            self.isBusy = false
+        }
+    }
+
+    /// Persist everything to flash.
+    func saveAll() {
+        guard !isBusy, !unsavedChanges.isEmpty else { return }
+        isBusy = true
+        statusMessage = "Saving to flash…"
+        Task {
+            do {
+                try await client.saveConfiguration()
+                self.unsavedChanges.removeAll()
+                self.statusMessage = "✓ Saved to flash. Settings survive power cycles."
+            } catch {
+                self.statusMessage = "✗ Save failed: \(error.localizedDescription)"
+            }
+            self.isBusy = false
+        }
+    }
+
+    func resetAll() {
+        guard !isBusy else { return }
+        isBusy = true
+        statusMessage = "Resetting to factory defaults…"
+        Task {
+            do {
+                try await client.resetConfiguration()
+                let raw = try await client.showParameters()
+                self.values = raw
+                self.unsavedChanges.removeAll()
+                self.statusMessage = "✓ Reset to defaults."
+            } catch {
+                self.statusMessage = "✗ Reset failed: \(error.localizedDescription)"
+            }
+            self.isBusy = false
+        }
+    }
+
+    /// Live throttle test (bench use only — wheels off the ground!).
+    func setThrottle(_ raw: Int) {
+        Task {
+            do { try await client.setThrottle(rawValue: raw) }
+            catch { statusMessage = "✗ Throttle: \(error.localizedDescription)" }
         }
     }
 }
@@ -87,7 +162,7 @@ struct RootView: View {
             Group {
                 switch appState.connectionState {
                 case .connected:
-                    ParameterListView(appState: appState)
+                    TuningView(appState: appState)
                 default:
                     ConnectionView(appState: appState)
                 }
@@ -96,18 +171,42 @@ struct RootView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if appState.connectionState == .connected {
-                        Button("Disconnect") { appState.disconnect() }
+                        Button("Disconnect", role: .destructive) { appState.disconnect() }
                     }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Text(appState.statusMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(8)
+                StatusStrip(appState: appState)
             }
         }
+        .tint(.orange)
+    }
+}
+
+struct StatusStrip: View {
+    @ObservedObject var appState: AppState
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if !appState.unsavedChanges.isEmpty {
+                Button {
+                    appState.saveAll()
+                } label: {
+                    Label("Save \(appState.unsavedChanges.count) change\(appState.unsavedChanges.count == 1 ? "" : "s")", systemImage: "square.and.arrow.down")
+                        .fontWeight(.semibold)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+            }
+            Text(appState.statusMessage)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            Spacer()
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .background(.bar)
     }
 }
 
@@ -117,24 +216,18 @@ struct ConnectionView: View {
     @ObservedObject var appState: AppState
 
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 20) {
             Spacer()
             Image(systemName: "bolt.car")
-                .font(.system(size: 72))
-                .foregroundStyle(.tint)
+                .font(.system(size: 64))
+                .foregroundStyle(.orange)
             Text("ESC Tuner")
                 .font(.largeTitle.bold())
-            Text("Tune your ESCape32 ESC over the WiFi Linker.")
+            Text("Tune your ESCape32 over the WiFi Linker.\nJoin the \"ESCape32-WiFi-Link\" Wi-Fi network first.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
-
-            if let info = appState.firmwareInfo {
-                Label(info.version, systemImage: "cpu")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
 
             Button {
                 appState.connect()
@@ -151,134 +244,221 @@ struct ConnectionView: View {
             .disabled(appState.isBusy)
             .padding(.horizontal, 40)
 
+            VStack(spacing: 4) {
+                Label("1. Power the Linker from the ESC", systemImage: "1.circle")
+                Label("2. Join Wi-Fi: ESCape32-WiFi-Link", systemImage: "2.circle")
+                Label("3. Tap Connect", systemImage: "3.circle")
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+
             Spacer()
         }
     }
 }
 
-// MARK: - Parameter List
+// MARK: - Tuning View (telemetry + parameters)
 
-struct ParameterListView: View {
+struct TuningView: View {
     @ObservedObject var appState: AppState
-    @State private var searchText = ""
-    @State private var selectedCategory: Parameter.ParameterCategory?
-
-    var filtered: [Parameter] {
-        parameters.filter { parameter in
-            (selectedCategory == nil || parameter.category == selectedCategory) &&
-            (searchText.isEmpty ||
-             parameter.name.localizedCaseInsensitiveContains(searchText) ||
-             (parameter.description ?? "").localizedCaseInsensitiveContains(searchText))
-        }
-    }
-
-    var grouped: [(Parameter.ParameterCategory, [Parameter])] {
-        let groups = Dictionary(grouping: filtered, by: { $0.category })
-        return Parameter.ParameterCategory.allCases.compactMap { category in
-            guard let items = groups[category], !items.isEmpty else { return nil }
-            return (category, items)
-        }
-    }
-
-    var parameters: [Parameter] { appState.parameters }
 
     var body: some View {
         List {
-            ForEach(grouped, id: \.0) { category, items in
-                Section(category.rawValue) {
-                    ForEach(items) { parameter in
-                        NavigationLink {
-                            ParameterDetailView(parameter: parameter, appState: appState)
-                        } label: {
-                            ParameterRow(parameter: parameter)
+            if let telemetry = appState.telemetry {
+                Section {
+                    TelemetryStrip(telemetry: telemetry)
+                }
+            }
+
+            ForEach(ESCParameter.Category.allCases, id: \.self) { category in
+                let items = appState.parameters.filter { $0.category == category }
+                if !items.isEmpty {
+                    Section(header: Text(category.rawValue)) {
+                        ForEach(items) { param in
+                            NavigationLink {
+                                ParameterEditorView(param: param, appState: appState)
+                            } label: {
+                                ParameterRow(param: param, value: appState.values[param.id] ?? "?",
+                                             unsaved: appState.unsavedChanges.contains(param.id))
+                            }
                         }
                     }
                 }
             }
+
+            Section {
+                Button("Reset to factory defaults", role: .destructive) {
+                    appState.resetAll()
+                }
+            } footer: {
+                Text("Wipes all tuning and restores stock defaults. Your saved tune will be lost unless exported first.")
+            }
         }
-        .searchable(text: $searchText, prompt: "Search parameters")
+        .searchable(text: .constant(""), prompt: "Search")
     }
 }
 
+// MARK: - Telemetry Strip
+
+struct TelemetryStrip: View {
+    let telemetry: TelemetrySample
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                TelemetryCell(label: "Temp", value: telemetry.tempC.map { "\(Int($0))°C" } ?? "—",
+                              icon: "thermometer.medium",
+                              alert: (telemetry.tempC ?? 0) > 90)
+                TelemetryCell(label: "Volt", value: telemetry.volt.map { String(format: "%.2fV", $0) } ?? "—",
+                              icon: "battery.100",
+                              alert: (telemetry.volt ?? 99) < 6.0)
+                TelemetryCell(label: "Curr", value: telemetry.curr.map { String(format: "%.1fA", $0) } ?? "—",
+                              icon: "bolt.fill", alert: false)
+            }
+            HStack {
+                TelemetryCell(label: "ERPM", value: telemetry.erpm.map { "\($0)" } ?? "—",
+                              icon: "gauge.high", alert: false)
+                TelemetryCell(label: "Used", value: telemetry.csum.map { "\($0) mAh" } ?? "—",
+                              icon: "drop.fill", alert: false)
+                TelemetryCell(label: "Rev", value: telemetry.revision ?? "—",
+                              icon: "cpu", alert: false)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+struct TelemetryCell: View {
+    let label: String
+    let value: String
+    let icon: String
+    let alert: Bool
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Label(label, systemImage: icon)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(alert ? .red : .primary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - Parameter Row
+
 struct ParameterRow: View {
-    let parameter: Parameter
+    let param: ESCParameter
+    let value: String
+    let unsaved: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(parameter.name)
-                    .font(.body.monospaced())
+                Text(param.label)
+                    .font(.body)
+                if unsaved {
+                    Circle().fill(.orange).frame(width: 7, height: 7)
+                }
                 Spacer()
-                Text(parameter.value)
-                    .font(.body.monospaced())
+                Text(param.displayValue(value))
+                    .font(.callout.monospaced())
                     .foregroundStyle(.secondary)
             }
-            if let description = parameter.description {
-                Text(description)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
+            Text(param.explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
         }
         .padding(.vertical, 2)
     }
 }
 
-// MARK: - Parameter Detail
+// MARK: - Parameter Editor
 
-struct ParameterDetailView: View {
-    let parameter: Parameter
+struct ParameterEditorView: View {
+    let param: ESCParameter
     @ObservedObject var appState: AppState
-    @State private var draftValue: String = ""
-    @State private var saved = false
+    @State private var draft = ""
 
     var body: some View {
         Form {
             Section("What this does") {
-                Text(parameter.description ?? "No description available for this parameter.")
+                Text(param.explanation)
                     .font(.callout)
-            }
-
-            Section("Value") {
-                TextField("Value", text: $draftValue)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .font(.body.monospaced())
-
-                if let bounds = parameter.bounds {
-                    Text("Range: \(bounds.min) – \(bounds.max)")
+                if let warning = param.warning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+                if param.requiresBrushed {
+                    Text("Only applies when Brushed Mode is on.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-
-                if !parameter.enumValues.isEmpty {
-                    Picker("Options", selection: $draftValue) {
-                        ForEach(parameter.enumValues, id: \.self) { value in
-                            Text(value).tag(value)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                }
-
-                Button {
-                    appState.update(parameter, to: draftValue)
-                    saved = true
-                } label: {
-                    Label(saved ? "Saved" : "Save to ESC", systemImage: saved ? "checkmark.circle.fill" : "square.and.arrow.down")
-                }
-                .disabled(draftValue.isEmpty || draftValue == parameter.value)
             }
 
-            Section("Current") {
-                LabeledContent("Value", value: parameter.value)
-                LabeledContent("Category", value: parameter.category.rawValue)
+            Section("Current value") {
+                LabeledContent(param.label, value: appState.values[param.id] ?? "?")
+            }
+
+            Section("Change") {
+                editor
+                Button {
+                    appState.apply(param.id, value: draft)
+                } label: {
+                    Label("Apply to ESC", systemImage: "paperplane.fill")
+                }
+                .disabled(draft.isEmpty || draft == appState.values[param.id] || appState.isBusy)
             }
         }
-        .navigationTitle(parameter.name)
-        .onAppear { draftValue = parameter.value }
+        .navigationTitle(param.label)
+        .onAppear { draft = appState.values[param.id] ?? "" }
+    }
+
+    @ViewBuilder
+    var editor: some View {
+        switch param.kind {
+        case .boolean:
+            Picker(param.label, selection: $draft) {
+                Text("Off").tag("0")
+                Text("On").tag("1")
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        case .enumeration(let options):
+            Picker(param.label, selection: $draft) {
+                ForEach(options.indices, id: \.self) { idx in
+                    Text(options[idx]).tag(String(idx))
+                }
+            }
+            .pickerStyle(.wheel)
+        case .integer(let min, let max, let step, let unit):
+            VStack(alignment: .leading) {
+                TextField("Value \(unit)", text: $draft)
+                    .keyboardType(.numberPad)
+                Text("Range \(min)–\(max)\(unit.isEmpty ? "" : " \(unit)")")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        case .decimal(let min, let max, _, let unit):
+            VStack(alignment: .leading) {
+                TextField("Value \(unit)", text: $draft)
+                    .keyboardType(.decimalPad)
+                Text("Range \(min)–\(max)\(unit.isEmpty ? "" : " \(unit)")")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        case .text(let maxLength):
+            TextField(param.label, text: $draft)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Text("Max \(maxLength) characters")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
