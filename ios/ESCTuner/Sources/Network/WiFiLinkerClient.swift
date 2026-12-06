@@ -65,6 +65,7 @@ struct Profile: Equatable, Identifiable, Codable {
     }
 }
 
+
 /// ESC connection state
 enum ConnectionState: Equatable {
     case disconnected

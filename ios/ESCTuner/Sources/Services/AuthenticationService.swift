@@ -92,7 +92,7 @@ final class LocalAuthenticationService: AuthenticationServiceProtocol, Observabl
         try saveAccounts(accounts)
         
         // Automatically log in after account creation
-        let session = try await login(email: email, password: password)
+        _ = try await login(email: email, password: password)
         
         return account
     }

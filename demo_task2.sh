@@ -1,14 +1,7 @@
 #!/usr/bin/env bash
-# ESC Tuner Task #2 Demo: Domain Model & Local Storage
-# This script demonstrates the profile lifecycle: create → save → reload → modify → save
-
-set -e
-
-echo "=== ESC Tuner Task #2 Demo: Domain Model & Local Storage ==="
-echo ""
-
-# Run the Swift demo
-swift "$(dirname "$0")/demo_task2.swift"
-
-echo ""
-echo "Demo completed successfully!"
+set -euo pipefail
+cd "$(dirname "$0")"
+binary="${TMPDIR:?}/esc-tuner-task2-demo-$$"
+trap 'rm -f "$binary"' EXIT
+swiftc ios/ESCTuner/Sources/Models/DomainModels.swift ios/ESCTuner/Sources/Models/LocalStorage.swift demo_task2.swift -o "$binary"
+"$binary"

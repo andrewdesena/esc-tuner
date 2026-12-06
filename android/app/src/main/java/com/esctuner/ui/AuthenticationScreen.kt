@@ -319,6 +319,7 @@ fun AccountScreen(
     onShowSignIn: () -> Unit
 ) {
     val authState by authService.authState.collectAsState()
+    val scope = rememberCoroutineScope()
     
     Column(
         modifier = Modifier
@@ -414,7 +415,7 @@ fun AccountScreen(
                 // Sign out button
                 Button(
                     onClick = {
-                        viewModelScope.launch {
+                        scope.launch {
                             authService.logout()
                         }
                     },

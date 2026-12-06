@@ -139,17 +139,15 @@ struct PasswordHasher {
         // In production, use bcrypt/Argon2 with salt
         // For demo purposes, we'll use a simple hash
         let data = Data(password.utf8)
-        let hash = data.withUnsafeBytes { (bytes: UnsafePointer<UInt8>) -> [UInt8] in
-            var hasher = SHA256()
-            hasher.update(data: Data(bytes: bytes, count: data.count))
-            return hasher.finalize()
-        }
-        return Data(hash).base64EncodedString()
+        var hasher = SHA256()
+        hasher.update(data: data)
+        let hashBytes = hasher.finalize()
+        return Data(hashBytes).base64EncodedString()
     }
     
     /// Verify a password against a hash
-    static func verify(_ password: String, againstHash hash: String) -> Bool {
-        return hash(password) == hash
+    static func verify(_ password: String, againstHash expectedHash: String) -> Bool {
+        return hash(password) == expectedHash
     }
     
     /// Validate password strength

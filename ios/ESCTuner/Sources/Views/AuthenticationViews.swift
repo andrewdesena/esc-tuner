@@ -66,7 +66,7 @@ class AuthenticationViewModel: ObservableObject {
         errorMessage = nil
         
         do {
-            let account = try await authService.createAccount(
+            _ = try await authService.createAccount(
                 email: email,
                 password: password,
                 displayName: displayName.isEmpty ? nil : displayName
@@ -139,8 +139,6 @@ struct AuthenticationView: View {
                     // Email field
                     TextField("Email", text: $viewModel.email)
                         .textContentType(.emailAddress)
-                        .keyboardType(.emailAddress)
-                        .autocapitalization(.none)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .padding(.horizontal)
                     
@@ -224,6 +222,7 @@ struct AuthenticationView: View {
                 }
                 .padding(.bottom, 20)
             }
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -232,18 +231,23 @@ struct AuthenticationView: View {
                     }
                 }
             }
+            #endif
         }
     }
 }
 
 /// Account settings/profile view
 struct AccountView: View {
-    @EnvironmentObject var appState: AppState
+    @StateObject private var viewModel: AccountViewModel
     @State private var showSignInSheet = false
+    
+    init(authService: AuthenticationServiceProtocol) {
+        _viewModel = StateObject(wrappedValue: AccountViewModel(authService: authService))
+    }
     
     var body: some View {
         List {
-            if appState.isAuthenticated {
+            if viewModel.isAuthenticated {
                 // Signed in state
                 Section(header: Text("Account")) {
                     HStack {
@@ -252,10 +256,10 @@ struct AccountView: View {
                             .foregroundColor(.accentColor)
                         
                         VStack(alignment: .leading) {
-                            Text(appState.currentUser?.displayName ?? "User")
+                            Text(viewModel.currentUser?.displayName ?? "User")
                                 .font(.headline)
                             
-                            Text(appState.currentUser?.email ?? "")
+                            Text(viewModel.currentUser?.email ?? "")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -296,7 +300,7 @@ struct AccountView: View {
                 Section {
                     Button(role: .destructive, action: {
                         Task {
-                            await appState.signOut()
+                            await viewModel.signOut()
                         }
                     }) {
                         Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
@@ -343,7 +347,52 @@ struct AccountView: View {
         }
         .navigationTitle("Account")
         .sheet(isPresented: $showSignInSheet) {
-            AuthenticationView(authService: appState.authService)
+            AuthenticationView(authService: viewModel.authService)
+        }
+    }
+}
+
+// MARK: - Account View Model
+
+/// View model for the account settings screen
+@MainActor
+class AccountViewModel: ObservableObject {
+    @Published var isAuthenticated: Bool = false
+    @Published var currentUser: UserAccount?
+    
+    let authService: AuthenticationServiceProtocol
+    private var cancellables = Set<AnyCancellable>()
+    
+    init(authService: AuthenticationServiceProtocol) {
+        self.authService = authService
+        
+        // Observe auth state changes
+        authService.authState
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                guard let self = self else { return }
+                
+                switch state {
+                case .unauthenticated:
+                    self.isAuthenticated = false
+                    self.currentUser = nil
+                case .authenticating:
+                    break
+                case .authenticated(let user):
+                    self.isAuthenticated = true
+                    self.currentUser = user
+                case .error:
+                    break
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    func signOut() async {
+        do {
+            try await authService.logout()
+        } catch {
+            print("Failed to sign out: \(error)")
         }
     }
 }
@@ -396,18 +445,11 @@ struct TuneLibraryView: View {
 
 // MARK: - AppState Extensions for Authentication
 
-extension AppState {
-    /// Sign out the current user
-    func signOut() async {
-        do {
-            try await authService.logout()
-        } catch {
-            print("Failed to sign out: \(error)")
-        }
-    }
-}
+// Note: AppState integration is handled by the main app entry point.
+// The AccountView and AuthenticationView are self-contained and accept
+// an AuthenticationServiceProtocol injection, so they can be wired into
+// any app state container.
 
 #Preview {
-    AccountView()
-        .environmentObject(AppState())
+    AccountView(authService: MockAuthenticationService())
 }
