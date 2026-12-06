@@ -59,10 +59,25 @@ final class TelemetryViewModel: ObservableObject {
     @Published private(set) var status = "Stopped"
     @Published private(set) var isStreaming = false
     @Published private(set) var isLive = false
+    
+    // Session recording
+    @Published private(set) var isRecording = false
+    @Published private(set) var recordingStartTime: Date?
+    @Published private(set) var recordedSession: TelemetrySession?
+    
+    // Replay
+    @Published private(set) var isReplaying = false
+    @Published private(set) var replayPosition: Int = 0
+    @Published private(set) var replaySamples: [TelemetrySample] = []
+    
     private var worker: Task<Void, Never>?
     private var socket: URLSessionWebSocketTask?
     private var history = TelemetryHistory()
     private var generation = UUID()
+    
+    // Recording state
+    private var recordedSamples: [TelemetrySample] = []
+    private var replayWorker: Task<Void, Never>?
 
     func startDemo() {
         stop()
@@ -147,12 +162,166 @@ final class TelemetryViewModel: ObservableObject {
         }
     }
 
-    private func ingest(_ sample: TelemetrySample) { history.append(sample); samples = history.samples }
+    private func ingest(_ sample: TelemetrySample) { 
+        history.append(sample)
+        samples = history.samples
+        
+        // Record if recording is active
+        if isRecording {
+            recordedSamples.append(sample)
+        }
+    }
+    
+    // MARK: - Session Recording
+    
+    func startRecording() {
+        guard !isRecording else { return }
+        isRecording = true
+        recordingStartTime = Date()
+        recordedSamples = []
+        status = "Recording telemetry session…"
+    }
+    
+    func stopRecording() -> TelemetrySession? {
+        guard isRecording else { return nil }
+        isRecording = false
+        
+        guard let startTime = recordingStartTime, !recordedSamples.isEmpty else {
+            recordingStartTime = nil
+            status = "Recording cancelled — no samples"
+            return nil
+        }
+        
+        let duration = Date().timeIntervalSince(startTime)
+        let session = TelemetrySession(
+            timestamp: startTime,
+            duration: duration,
+            rpmSamples: recordedSamples.compactMap { $0.rpm },
+            currentSamples: recordedSamples.compactMap { $0.current },
+            voltageSamples: recordedSamples.compactMap { $0.voltage },
+            temperatureSamples: recordedSamples.compactMap { $0.temperature }
+        )
+        
+        recordedSession = session
+        recordedSamples = []
+        recordingStartTime = nil
+        status = "Session recorded: \(formattedDuration(duration))"
+        return session
+    }
+    
+    func saveSession(_ session: TelemetrySession, toProfile profileId: UUID, storage: LocalStorageProtocol) throws {
+        guard var profile = try storage.loadProfile(id: profileId) else {
+            throw NSError(domain: "ESCTuner.TelemetryViewModel", code: -1, 
+                         userInfo: [NSLocalizedDescriptionKey: "Profile not found"])
+        }
+        
+        profile.telemetrySession = session
+        profile.updatedAt = Date()
+        try storage.saveProfile(profile)
+    }
+    
+    // MARK: - Session Replay
+    
+    func startReplay(session: TelemetrySession) {
+        stopReplay()
+        
+        isReplaying = true
+        replayPosition = 0
+        replaySamples = []
+        
+        // Reconstruct samples from session data
+        let maxCount = max(session.rpmSamples.count, session.currentSamples.count,
+                          session.voltageSamples.count, session.temperatureSamples.count)
+        
+        for i in 0..<maxCount {
+            let sample = TelemetrySample(
+                timestamp: session.timestamp.addingTimeInterval(TimeInterval(i) * 0.1),
+                rpm: i < session.rpmSamples.count ? session.rpmSamples[i] : nil,
+                current: i < session.currentSamples.count ? session.currentSamples[i] : nil,
+                voltage: i < session.voltageSamples.count ? session.voltageSamples[i] : nil,
+                temperature: i < session.temperatureSamples.count ? session.temperatureSamples[i] : nil,
+                erpm: nil
+            )
+            replaySamples.append(sample)
+        }
+        
+        samples = replaySamples
+        status = "Replaying session…"
+        
+        let token = generation
+        replayWorker = Task { [weak self] in
+            var position = 0
+            while !Task.isCancelled {
+                guard let self, self.generation == token, self.isReplaying else { return }
+                
+                if position < self.replaySamples.count {
+                    self.replayPosition = position
+                    self.samples = Array(self.replaySamples.prefix(position + 1))
+                    position += 1
+                    do { try await Task.sleep(nanoseconds: 50_000_000) } catch { return }
+                } else {
+                    self.stopReplay()
+                    self.status = "Replay complete"
+                    return
+                }
+            }
+        }
+    }
+    
+    func stopReplay() {
+        isReplaying = false
+        replayPosition = 0
+        replayWorker?.cancel()
+        replayWorker = nil
+    }
+    
+    func pauseReplay() {
+        isReplaying = false
+        replayWorker?.cancel()
+        replayWorker = nil
+    }
+    
+    func resumeReplay() {
+        guard !replaySamples.isEmpty, !isReplaying else { return }
+        
+        // Resume from current position instead of restarting
+        isReplaying = true
+        let token = generation
+        let startPosition = replayPosition
+        
+        replayWorker = Task { [weak self] in
+            var position = startPosition
+            while !Task.isCancelled {
+                guard let self, self.generation == token, self.isReplaying else { return }
+                
+                if position < self.replaySamples.count {
+                    self.replayPosition = position
+                    self.samples = Array(self.replaySamples.prefix(position + 1))
+                    position += 1
+                    do { try await Task.sleep(nanoseconds: 50_000_000) } catch { return }
+                } else {
+                    self.stopReplay()
+                    self.status = "Replay complete"
+                    return
+                }
+            }
+        }
+    }
+    
+    func formattedDuration(_ duration: TimeInterval) -> String {
+        let minutes = Int(duration) / 60
+        let seconds = Int(duration) % 60
+        return String(format: "%d:%02d", minutes, seconds)
+    }
     func stop() {
         generation = UUID()
         worker?.cancel(); worker = nil
+        replayWorker?.cancel(); replayWorker = nil
         socket?.cancel(with: .goingAway, reason: nil); socket = nil
-        isStreaming = false; isLive = false; status = "Stopped — previous values are stale"
+        isStreaming = false; isLive = false; isRecording = false; isReplaying = false
+        status = "Stopped — previous values are stale"
         history.clear()
+        recordedSamples = []
+        recordingStartTime = nil
     }
 }
