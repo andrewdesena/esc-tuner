@@ -222,9 +222,10 @@ Run the test suite:
 
 ### Low Priority
 
-- **#23: Cloud Sync & Account System** — Optional account for syncing profiles across devices. Offline-first with sync queue.
-- **#24: Advanced Parameter Filtering** — Search/filter parameters by category, range, current value. Saved filter presets.
-- **#25: Batch Parameter Editing** — Edit multiple parameters at once. Apply presets to multiple profiles. Undo/redo support.
+- **#24: Cloud Sync & Account System** — Optional account for syncing profiles across devices. Offline-first with sync queue.
+- **#25: Advanced Parameter Filtering** — Search/filter parameters by category, range, current value. Saved filter presets.
+- **#26: Batch Parameter Editing** — Edit multiple parameters at once. Apply presets to multiple profiles. Undo/redo support.
+- **#27: DIY Passthrough Board Design** — Open-source inline adapter that eliminates plug swapping. Price target <\$10 (vs TrailLink's \$24.99). Open-source hardware + firmware.
 
 ## Technical Notes
 
