@@ -6,27 +6,44 @@ The official ESCape32 tuning app. No extra hardware needed — works with the Wi
 
 **Zero hardware barrier.** The ESCape32 WiFi Link already exists (ships with many ESCs, or $5 from neoxic). TrailLink requires a $24.99 adapter. We work with what you already own.
 
-**ESCape32-only focus.** TrailLink supports AM32 + ESCape32. We're deeper on ESCape32: live telemetry, plain-English parameter explanations, visual throttle curves, open community tune library.
+**Web UI parity + more.** The stock web UI at `escape32.local` is a raw parameter dump. We match every feature it has, then add:
+- Live telemetry strip (Temp, Volt, Curr, ERPM at 2Hz)
+- Plain-English parameter explanations
+- Visual throttle curve editor
+- RTTTL startup music generator
+- Profile management (save/load/switch tunes)
+- Vehicle garage (multiple rigs, multiple profiles per vehicle)
+- Vehicle type presets (Crawler/Drone/General filtering)
+- **Firmware flashing** (via WiFi Link — TrailLink requires $24.99 adapter)
+- Community tune library (open-source, user-generated)
+
+**ESCape32-only focus.** TrailLink supports AM32 + ESCape32. We're deeper on ESCape32: better parameter explanations, vehicle-type-aware warnings, community presets.
 
 **Open-source, community-driven.** TrailLink is Holmes Hobbies brand with closed presets. We're open-source with user-generated, shareable tunes.
 
-**Better UX.** Real-time telemetry strip, parameter explanations in plain English, visual curve editing, firmware update alerts (not auto-flash).
-
 ## Positioning
 
-> *"The official ESCape32 tuning app. No extra hardware needed — works with the WiFi Link your ESC already has. Open-source, community presets, live telemetry, plain-English parameter explanations."*
+> *"The official ESCape32 tuning app. No extra hardware needed — works with the WiFi Link your ESC already has. Open-source, community presets, live telemetry, plain-English parameter explanations, firmware flashing."*
 
-| | **TrailLink** | **ESCape32 Tuner** |
-|---|---|---|
-| **Hardware required** | $24.99 adapter (must buy) | **$0** — uses existing ESCape32 WiFi Link |
-| **Firmware support** | AM32 + ESCape32 | **ESCape32 only** (focused, deeper) |
-| **Connection** | WiFi adapter | **WiFi Link** (same protocol, no extra hardware) |
-| **App Drive** | Yes (drive from phone) | No (tuning focus) |
-| **Presets** | Holmes Hobbies brand presets | **Open community presets** (user-generated, shareable) |
-| **Firmware flashing** | Yes (AM32 + ESCape32) | **Alert-only** (no auto-flash, safer) |
-| **Pricing** | Free app + $24.99 hardware | **Free app + free hardware** (WiFi Link ships with ESC or $5 from neoxic) |
-| **Ecosystem** | Holmes Hobbies brand | **Open-source, community-driven** |
-| **Target user** | AM32 + ESCape32 users who want App Drive | **ESCape32-only users who want best-in-class tuning UX** |
+**The web UI at `escape32.local` is fine for basic tuning. But it's a raw parameter dump with no guidance, no telemetry, no profiles, no community. ESCape32 Tuner is what the web UI should have been.**
+
+| | **TrailLink** | **Web UI (escape32.local)** | **ESCape32 Tuner** |
+|---|---|---|---|
+| **Hardware required** | $24.99 adapter | WiFi Link (free) | **WiFi Link (free)** |
+| **Firmware support** | AM32 + ESCape32 | ESCape32 only | **ESCape32 only** (focused, deeper) |
+| **Firmware flashing** | Yes (via $24.99 adapter) | No (manual only) | **Yes (via WiFi Link)** |
+| **Connection** | WiFi adapter | WiFi Link | **WiFi Link** |
+| **Live telemetry** | No | No | **Yes (2Hz streaming)** |
+| **Parameter explanations** | Basic | None | **Plain-English** |
+| **Profiles** | Yes (limited) | No | **Yes (unlimited, per vehicle)** |
+| **Vehicle garage** | No | No | **Yes** |
+| **Vehicle type presets** | No | No | **Yes (Crawler/Drone/General)** |
+| **Throttle curve editor** | No | No | **Yes (visual)** |
+| **RTTTL music generator** | No | No | **Yes (visual editor)** |
+| **Community tune library** | No (closed presets) | No | **Yes (open-source)** |
+| **Pricing** | Free app + $24.99 hardware | Free | **Free app + free hardware** |
+| **Ecosystem** | Holmes Hobbies brand | Open | **Open-source, community-driven** |
+| **Target user** | AM32 + ESCape32 users | ESCape32 users who want web UI | **ESCape32 users who want best-in-class UX** |
 
 ## Project Structure
 
@@ -199,9 +216,9 @@ Run the test suite:
 
 ### Medium Priority
 
-- **#20: Community Tune Library** — Browse/upload/download tunes shared by others. Rate tunes, leave comments, filter by vehicle type/motor spec.
-- **#21: Firmware Update Alerts** — Notify when new ESCape32 firmware releases. Show changelog, download links. Alert-only (no auto-flash).
-- **#22: Telemetry Dashboard** — Advanced telemetry visualization. Graphs for temp/volt/curr over time. Session recording and replay.
+- **#21: Community Tune Library** — Browse/upload/download tunes shared by others. Rate tunes, leave comments, filter by vehicle type/motor spec.
+- **#22: Firmware Update Alerts + In-App Flashing** — Notify when new ESCape32 firmware releases. Show changelog, download links. **Flash firmware directly via WiFi Link** (TrailLink requires $24.99 adapter). Backup/restore settings around flash.
+- **#23: Telemetry Dashboard** — Advanced telemetry visualization. Graphs for temp/volt/curr over time. Session recording and replay.
 
 ### Low Priority
 
