@@ -1,6 +1,32 @@
-# ESC Tuner
+# ESCape32 Tuner
 
-A mobile app for tuning Escape32 ESCs, filling the UX gap that currently forces users to choose between FuriTech's polished interface and Escape32's superior open-source firmware.
+The official ESCape32 tuning app. No extra hardware needed — works with the WiFi Link your ESC already has. Open-source, community presets, live telemetry, plain-English parameter explanations.
+
+## Why ESCape32 Tuner?
+
+**Zero hardware barrier.** The ESCape32 WiFi Link already exists (ships with many ESCs, or $5 from neoxic). TrailLink requires a $24.99 adapter. We work with what you already own.
+
+**ESCape32-only focus.** TrailLink supports AM32 + ESCape32. We're deeper on ESCape32: live telemetry, plain-English parameter explanations, visual throttle curves, open community tune library.
+
+**Open-source, community-driven.** TrailLink is Holmes Hobbies brand with closed presets. We're open-source with user-generated, shareable tunes.
+
+**Better UX.** Real-time telemetry strip, parameter explanations in plain English, visual curve editing, firmware update alerts (not auto-flash).
+
+## Positioning
+
+> *"The official ESCape32 tuning app. No extra hardware needed — works with the WiFi Link your ESC already has. Open-source, community presets, live telemetry, plain-English parameter explanations."*
+
+| | **TrailLink** | **ESCape32 Tuner** |
+|---|---|---|
+| **Hardware required** | $24.99 adapter (must buy) | **$0** — uses existing ESCape32 WiFi Link |
+| **Firmware support** | AM32 + ESCape32 | **ESCape32 only** (focused, deeper) |
+| **Connection** | WiFi adapter | **WiFi Link** (same protocol, no extra hardware) |
+| **App Drive** | Yes (drive from phone) | No (tuning focus) |
+| **Presets** | Holmes Hobbies brand presets | **Open community presets** (user-generated, shareable) |
+| **Firmware flashing** | Yes (AM32 + ESCape32) | **Alert-only** (no auto-flash, safer) |
+| **Pricing** | Free app + $24.99 hardware | **Free app + free hardware** (WiFi Link ships with ESC or $5 from neoxic) |
+| **Ecosystem** | Holmes Hobbies brand | **Open-source, community-driven** |
+| **Target user** | AM32 + ESCape32 users who want App Drive | **ESCape32-only users who want best-in-class tuning UX** |
 
 ## Project Structure
 
@@ -14,10 +40,12 @@ esc-tuner/
 │   └── ESCTuner/
 │       ├── Sources/
 │       │   ├── Network/
-│       │   │   └── WiFiLinkerClient.swift
+│       │   │   └── ESCLinkerClient.swift
 │       │   ├── Models/
+│       │   │   └── ESCParameter.swift
 │       │   └── Views/
-│       │       └── ContentView.swift
+│       │       ├── RootView.swift
+│       │       └── ProvisioningView.swift
 │       └── Tests/
 │           └── WiFiLinkerClientTests.swift
 └── android/
@@ -36,73 +64,52 @@ esc-tuner/
 
 ## Features Implemented
 
-### ✅ Task #1: Project Foundation & WiFi Linker HTTP Client
+### ✅ Core Tuning Engine
 
 - **iOS Project Scaffolded** (Swift, SwiftUI)
 - **Android Project Scaffolded** (Kotlin, Jetpack Compose)
-- **Abstract WiFi Linker HTTP Client Interface** defined
-- **HTTP API Reverse-Engineered** from WiFi Linker web UI source code
-- **Connection Support** for WiFi Linker in AP mode
-- **Read Raw Parameters** from ESC
-- **Write Raw Parameters** to ESC
+- **WebSocket Client** for WiFi Linker (`ws://192.168.4.1/ws`)
+- **47-Parameter Catalog** transcribed from firmware source (`prog.c` CFG_MAP)
+- **Live Telemetry** streaming (Temp, Volt, Curr, ERPM, Csum) at 2Hz
+- **Real-Time Parameter Editing** with validation against firmware bounds
+- **Apply vs Save Flow** (RAM changes tracked separately from flash persistence)
+- **Plain-English Explanations** for every parameter
+- **Brushed-Mode Gating** (parameters hidden when not applicable)
+- **Safety Warnings** on dangerous settings (arm, revdir, BEC voltage, protection features)
 
-### HTTP API Endpoints
+### ✅ Network Provisioning
 
-The WiFi Linker uses a WebSocket-based protocol:
+- **Auto-Detection** of WiFi Link on network (checks for `192.168.4.1`)
+- **In-App Walkthrough** for joining the Linker's Wi-Fi network
+- **Smart Home-Style Provisioning UX** (step-by-step, auto-detect, no hunting through settings)
+- **Help Sheet** with troubleshooting (power cycle, forget other networks, etc.)
 
-- **Endpoint:** `ws://192.168.4.1/ws`
-- **Protocol:** WebSocket with newline-terminated text commands
+### ✅ Parameter Categories
 
-#### Core Commands
-
-| Command | Description | Example |
-|---------|-------------|---------|
-| `get <param>` | Get parameter value | `get arm` |
-| `set <param> <value>` | Set parameter value | `set arm 1` |
-| `show` | List all parameters | `show` |
-| `save` | Save to ESC flash | `save` |
-| `reset` | Reset to defaults | `reset` |
-| `info` | Get firmware info | `info` |
-
-#### Response Format
-
-```
-<command> [data]\n
-OK\n
-```
-
-or
-
-```
-<command> [data]\n
-ERROR\n
-```
-
-### Known Parameters
-
-**Boolean:** `arm`, `damp`, `revdir`, `brushed`, `throt_ztc`, `throt_cal`
-
-**Enum:** `duty_lock`, `throt_mode`, `throt_rev`, `input_mode`, `telem_mode`, `prot_sens`, `bec`
-
-**String:** `music`, `volume`
-
-**Numeric:** `throt_set`, `timing`, `sine_range`, `sine_power`, `freq_min`, `duty_spup`, `duty_ramp`
+Parameters are automatically categorized:
+- **Basics:** `arm`, `damp`, `revdir`, `brushed`
+- **Throttle & Input:** `throt_mode`, `throt_rev`, `throt_brk`, `throt_set`, `throt_ztc`, `throt_cal`, `throt_min`, `throt_mid`, `throt_max`, `analog_min`, `analog_max`, `input_mode`, `input_ch1`, `input_ch2`
+- **Motor & Timing:** `timing`, `sine_range`, `sine_power`, `freq_min`, `freq_max`, `duty_min`, `duty_max`, `duty_spup`, `duty_ramp`, `duty_rate`, `duty_drag`, `duty_lock`
+- **Protection:** `prot_stall`, `prot_temp`, `prot_sens`, `prot_volt`, `prot_cells`, `prot_curr`, `prot_park`
+- **Telemetry:** `telem_mode`, `telem_phid`, `telem_poles`, `telem_volt`, `telem_curr`
+- **Audio:** `music`, `volume`, `beacon`
+- **Advanced:** `bec`, `led`
 
 ## Architecture
 
 ### Domain Models
 
-- **Parameter:** Single ESC setting with name, value, category
-- **Profile:** Saved tune configuration
-- **Vehicle:** RC vehicle with attached profiles
-- **ConnectionState:** Connection lifecycle states
+- **ESCParameter:** Single ESC setting with id, label, category, kind (boolean/enumeration/integer/decimal/text), explanation, warning, brushed-mode gating, rearm flag
+- **TelemetrySample:** Live data from ESC (revision, target, tempC, extTempC, volt, curr, csum, erpm)
+- **ConnectionState:** Connection lifecycle states (disconnected, connecting, connected, error)
+- **ProvisioningState:** Network detection states (checking, not on network, linker detected, connecting, connected, error)
 
 ### WiFi Linker Client
 
 Abstract interface with two implementations:
 
-1. **WiFiLinkerWebSocketClient** - Real implementation using WebSocket
-2. **MockWiFiLinkerClient** - For testing without hardware
+1. **WiFiLinkerClient** - Real implementation using WebSocket (`URLSessionWebSocketTask`)
+2. **MockESCLinkerClient** - For testing without hardware (simulates telemetry at 2Hz)
 
 ### Platform-Specific Implementations
 
@@ -111,6 +118,7 @@ Abstract interface with two implementations:
 - Uses `URLSessionWebSocketTask` for WebSocket connection
 - Combine framework for reactive state management
 - SwiftUI for UI
+- Network framework for Linker detection (`NWConnection`)
 
 #### Android (Kotlin/Jetpack Compose)
 
@@ -130,33 +138,27 @@ Abstract interface with two implementations:
 
 #### iOS
 
-1. Open Xcode
-2. Create a new iOS app project named "ESCTuner"
-3. Copy the source files from `ios/ESCTuner/Sources/` into the project
-4. Add the test file from `ios/ESCTuner/Tests/` to the test target
-5. Build and run
+1. Open `ios/ESCTuner.xcodeproj` in Xcode
+2. Select your development team in signing settings
+3. Build and run on simulator or device
 
-The app will start in disconnected state. Tap "Connect" to simulate a connection (uses mock client by default).
+The app will start in disconnected state. The provisioning view will auto-detect the WiFi Link if you're on the same network.
 
 To test with real hardware:
-- Change `MockWiFiLinkerClient()` to `WiFiLinkerWebSocketClient()` in `AppState.init()`
-- Ensure your device is connected to the WiFi Linker's AP network (`ESCape32-WiFi-Link`)
+- Power the WiFi Link from the ESC
+- Join Wi-Fi: `ESCape32-WiFi-Link` (open network)
+- The app will detect the Linker and prompt you to connect
+- Tap "Connect to ESC" to start tuning
 
 #### Android
 
-1. Open Android Studio
-2. Create a new Android project with Empty Compose Activity template
-3. Copy the source files from `android/app/src/main/java/com/esctuner/` into the project
-4. Add OkHttp dependency to `build.gradle`:
-   ```gradle
-   implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-   ```
-5. Build and run
+1. Open `android/` in Android Studio
+2. Build and run on emulator or device
 
 The app will start in disconnected state. Tap the WiFi icon to simulate a connection (uses mock client by default).
 
 To test with real hardware:
-- Change `MockWiFiLinkerClient()` to `WiFiLinkerWebSocketClient()` in `ESCTunerViewModel`
+- Change `MockESCLinkerClient()` to `WiFiLinkerClient()` in `AppState.init()`
 - Ensure your device is connected to the WiFi Linker's AP network (`ESCape32-WiFi-Link`)
 
 ### Testing
@@ -176,6 +178,7 @@ Tests cover:
 - Configuration save/reset
 - Firmware info retrieval
 - Error handling
+- Telemetry parsing
 
 #### Android Tests
 
@@ -184,17 +187,27 @@ Run the test suite:
 ./gradlew test
 ```
 
-## Next Steps (Future Tickets)
+## Roadmap (Future Tickets)
 
-- **#2:** Guided Setup Wizard for beginners
-- **#3:** Throttle Curve Editor with visual feedback
-- **#4:** Real-time Telemetry Dashboard
-- **#5:** Profile Management (save/load/switch)
-- **#6:** Vehicle Garage Management
-- **#7:** JSON Export/Import for tunes
-- **#8:** Cloud Sync & Account System
-- **#9:** Community Tune Library
-- **#10:** Firmware Update Alerts
+### High Priority
+
+- **#16: Profile Management** — Save/load/switch multiple tunes per vehicle. Each profile has name, description, motor spec. Export/import as JSON.
+- **#17: Throttle Curve Editor** — Visual curve editing with real-time preview. Drag points to shape throttle response. Export as RTTTL-compatible format.
+- **#18: RTTTL Startup Music Generator** — Visual music editor for boot tones. Compose melodies in-app, preview playback, convert to RTTTL format, upload to ESC.
+- **#19: Vehicle Garage** — Manage multiple RC vehicles. Each vehicle has multiple profiles attached. Quick-switch between vehicles.
+- **#26: Vehicle Type Presets (Crawler/Drone/General)** — Add vehicle type selector at startup. Filters parameters, adjusts warnings, provides type-specific presets. Drone pilots need high timing, no sine startup, stall protection disabled. Crawlers need low timing, sine startup, stall protection enabled.
+
+### Medium Priority
+
+- **#20: Community Tune Library** — Browse/upload/download tunes shared by others. Rate tunes, leave comments, filter by vehicle type/motor spec.
+- **#21: Firmware Update Alerts** — Notify when new ESCape32 firmware releases. Show changelog, download links. Alert-only (no auto-flash).
+- **#22: Telemetry Dashboard** — Advanced telemetry visualization. Graphs for temp/volt/curr over time. Session recording and replay.
+
+### Low Priority
+
+- **#23: Cloud Sync & Account System** — Optional account for syncing profiles across devices. Offline-first with sync queue.
+- **#24: Advanced Parameter Filtering** — Search/filter parameters by category, range, current value. Saved filter presets.
+- **#25: Batch Parameter Editing** — Edit multiple parameters at once. Apply presets to multiple profiles. Undo/redo support.
 
 ## Technical Notes
 
@@ -203,29 +216,44 @@ Run the test suite:
 The WiFi Linker firmware runs an ESP32 in AP mode:
 - **SSID:** `ESCape32-WiFi-Link`
 - **Default IP:** `192.168.4.1`
-- **DNS:** Resolves `escape32.org` to `192.168.4.1`
+- **mDNS:** `escape32.local`
+- **Protocol:** WebSocket (`ws://192.168.4.1/ws`)
+- **Commands:** Newline-terminated text (`show`, `get <param>`, `set <param> <value>`, `save`, `reset`, `info`)
+- **Response Format:** `<command>: <value>\n` lines + `OK\n` or `ERROR\n` terminator
 
-### Parameter Categories
+### Parameter Validation
 
-Parameters are automatically categorized based on their names:
-- **Basic:** `arm`, `throt_set`
-- **Throttle:** `throt_mode`, `throt_rev`, `throt_ztc`, `throt_cal`
-- **Protection:** `prot_sens`, `prot_stall`
-- **Timing:** `timing`, `sine_range`, `sine_power`, `freq_min`
-- **Telemetry:** `telem_mode`
-- **Advanced:** Everything else
+All parameters are validated against firmware bounds before sending:
+- **Integer:** Range check, step validation
+- **Decimal:** Range check
+- **Enumeration:** Index bounds check
+- **Boolean:** 0/1 only
+- **Text:** Length limits
+
+Invalid values are rejected client-side with user-friendly error messages.
 
 ### Error Handling
 
 - Connection errors are caught and displayed to the user
 - Parameter errors (not found, invalid value) throw exceptions
 - The app handles disconnection gracefully
+- Unsaved changes are tracked and warned before disconnect
+
+### Safety Warnings
+
+Parameters with safety implications show warnings:
+- **arm:** "Arming may cause the motor to spin if throttle is applied."
+- **revdir:** "Test with wheels off the ground first."
+- **bec:** "Wrong BEC voltage can damage receivers and servos."
+- **prot_temp:** "Critical safety feature. Set below your ESC's rated max."
+- **prot_volt:** "Protects your battery from over-discharge. Recommended for LiPo."
 
 ## Resources
 
 - **WiFi Linker Firmware:** https://github.com/neoxic/ESCape32-WiFi-Link
 - **ESCape32 ESC:** https://github.com/neoxic/ESCape32
 - **ESP-IDF Documentation:** https://idf.espressif.com/
+- **RTTTL Format:** https://en.wikipedia.org/wiki/Ringtone_Text_Transfer_Language
 
 ## License
 

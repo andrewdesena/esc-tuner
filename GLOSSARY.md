@@ -1,4 +1,4 @@
-# ESC Tuner Glossary
+# ESCape32 Tuner Glossary
 
 ## Core Domain Terms
 
@@ -23,3 +23,7 @@
 **WiFi Linker** — The ESP32-based hardware dongle that connects to the ESC and serves a web interface. Our app uses the same HTTP API.
 
 **Firmware Update Alert** — Notification when new ESCape32 firmware releases are available. The app alerts but does not auto-update.
+
+**RTTTL (Ringtone Text Transfer Language)** — A text-based format for defining melodies and tones. ESCape32 supports RTTTL for startup music, beacon tones, and custom alerts.
+
+**Vehicle Type** — The category of vehicle the ESC is tuning for: Crawler, Drone, or General. Vehicle type affects which parameters are shown, what warnings appear, and which presets are recommended. Drone pilots need different settings than crawler enthusiasts (e.g., high timing vs low timing, no stall protection vs stall protection enabled).

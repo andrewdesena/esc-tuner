@@ -156,30 +156,16 @@ final class AppState: ObservableObject {
 
 struct RootView: View {
     @StateObject private var appState = AppState()
+    @StateObject private var networkMonitor = NetworkMonitor()
 
     var body: some View {
         NavigationStack {
-            Group {
-                switch appState.connectionState {
-                case .connected:
-                    TuningView(appState: appState)
-                default:
-                    ConnectionView(appState: appState)
-                }
-            }
-            .navigationTitle("ESC Tuner")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if appState.connectionState == .connected {
-                        Button("Disconnect", role: .destructive) { appState.disconnect() }
-                    }
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                StatusStrip(appState: appState)
-            }
+            ProvisioningView(networkMonitor: networkMonitor, appState: appState)
         }
         .tint(.orange)
+        .onDisappear {
+            networkMonitor.stopMonitoring()
+        }
     }
 }
 
