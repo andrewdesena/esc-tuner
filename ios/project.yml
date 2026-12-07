@@ -24,3 +24,13 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
+  ESCTunerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ESCTuner/Tests
+    dependencies:
+      - target: ESCTuner
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES

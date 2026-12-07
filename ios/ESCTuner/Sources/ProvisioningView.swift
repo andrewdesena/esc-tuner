@@ -26,7 +26,7 @@ final class NetworkMonitor: ObservableObject {
     
     private let linkerIP = "192.168.4.1"
     private let linkerPort: UInt16 = 80
-    private let linkerHostname = "escape32.local"
+    private let detectedHostname = "escape32.local"
     
     init() {
         startMonitoring()
@@ -34,13 +34,12 @@ final class NetworkMonitor: ObservableObject {
     
     func startMonitoring() {
         state = .checkingNetwork
-        checkForLinker()
         
         // Re-check every 3 seconds
         checkTask = Task {
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
                 await checkForLinker()
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
             }
         }
     }
@@ -94,7 +93,7 @@ final class NetworkMonitor: ObservableObject {
         await MainActor.run {
             if connected {
                 state = .linkerDetected
-                self.linkerHostname = linkerHostname
+                self.linkerHostname = detectedHostname
             } else if state != .connected {
                 state = .notOnLinkerNetwork
             }
